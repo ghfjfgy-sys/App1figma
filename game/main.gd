@@ -414,7 +414,7 @@ func _input(event: InputEvent) -> void:
             _update_joystick(event.position)
             get_viewport().set_input_as_handled()
         elif event.index == look_touch_id:
-            var delta := event.position - look_last_position
+            var delta: Vector2 = event.position - look_last_position
             _rotate_camera(delta)
             look_last_position = event.position
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
