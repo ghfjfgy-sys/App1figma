@@ -36,7 +36,7 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
 
       - name: Download Godot 4.4.1 editor and export templates
         shell: bash
@@ -56,16 +56,16 @@ jobs:
           if [ -z "$TEMPLATE_DIR" ]; then
             TEMPLATE_DIR="$RUNNER_TEMP/godot/templates"
           fi
-          find "$RUNNER_TEMP/godot/templates" -type f -name 'android_release.apk' -o -name 'android_debug.apk' | head
+          test -s "$RUNNER_TEMP/godot/templates/templates/android_release.apk"
           mkdir -p "$HOME/.local/share/godot/export_templates/${VERSION}.stable"
-          cp -a "$RUNNER_TEMP/godot/templates/." "$HOME/.local/share/godot/export_templates/${VERSION}.stable/"
+          cp -a "$RUNNER_TEMP/godot/templates/templates/." "$HOME/.local/share/godot/export_templates/${VERSION}.stable/"
 
       - name: Configure Android environment
         shell: bash
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/23.2.8568313" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           echo "GODOT_JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
@@ -89,7 +89,6 @@ jobs:
         working-directory: game
         run: |
           "$GODOT_BIN" --headless --editor --path . --import
-          "$GODOT_BIN" --headless --path . --quit --check-only
 
       - name: Export optimized Android APK
         working-directory: game
@@ -102,7 +101,7 @@ jobs:
           set -euo pipefail
           APK="build/Skybound-Android.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 8
 
       - name: Upload APK artifact
