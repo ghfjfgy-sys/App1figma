@@ -94,17 +94,34 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$STORE_PASS"
             echo "SKYBOUND_KEYSTORE_PATH=$KEYSTORE"
           } >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          path = Path("game/export_presets.cfg")
+          text = path.read_text()
+          values = {
+              "keystore/debug": os.environ["SKYBOUND_KEYSTORE_PATH"],
+              "keystore/debug_user": os.environ["GODOT_ANDROID_KEYSTORE_RELEASE_USER"],
+              "keystore/debug_password": os.environ["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"],
+              "keystore/release": os.environ["SKYBOUND_KEYSTORE_PATH"],
+              "keystore/release_user": os.environ["GODOT_ANDROID_KEYSTORE_RELEASE_USER"],
+              "keystore/release_password": os.environ["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"],
+          }
+          for key, value in values.items():
+              text = text.replace(f'{key}=""', f'{key}="{value}"')
+          path.write_text(text)
+          PY
 
       - name: Import and validate Godot project
         working-directory: game
         run: |
-          "$GODOT_BIN" --headless --editor --path . --import
+          "$GODOT_BIN" --headless --editor --path . --import --verbose
 
       - name: Export optimized Android APK
         working-directory: game
         run: |
           mkdir -p ../build
-          "$GODOT_BIN" --headless --path . --export-release "Android" ../build/Skybound-Android.apk
+          "$GODOT_BIN" --headless --path . --export-release "Android" ../build/Skybound-Android.apk --verbose
 
       - name: Verify APK and signature
         run: |
