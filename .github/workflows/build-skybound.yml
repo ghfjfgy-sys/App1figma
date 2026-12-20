@@ -128,7 +128,8 @@ jobs:
           preset = configparser.ConfigParser(interpolation=None)
           preset.read("game/export_presets.cfg", encoding="utf-8")
           assert preset.has_section("preset.0"), "Missing preset.0"
-          assert preset.get("preset.0", "name", fallback="") == "Android", "Export preset must be named Android"
+          preset_name = preset.get("preset.0", "name", fallback="").strip().strip('"')
+          assert preset_name == "Android", f'Export preset must be named Android (found: {preset_name!r})'
           assert preset.has_section("preset.0.options"), "Missing Android preset options"
           options = preset["preset.0.options"]
           assert options.get("architectures/arm64-v8a", "false").lower() == "true", "ARM64 export must be enabled"
