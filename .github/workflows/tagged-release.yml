@@ -42,6 +42,15 @@ jobs:
       - name: Install SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
+      - name: Add Android build-tools to PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}/build-tools/35.0.0"
+          test -x "$BUILD_TOOLS_DIR/apksigner"
+          echo "$BUILD_TOOLS_DIR" >> "$GITHUB_PATH"
+          "$BUILD_TOOLS_DIR/apksigner" version
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
