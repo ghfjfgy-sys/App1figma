@@ -117,10 +117,39 @@ jobs:
           path.write_text(text)
           PY
 
+      - name: Preflight validation (workflow, preset and GDScript)
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruby -e 'require "yaml"; YAML.load_file(".github/workflows/build-skybound.yml"); puts "Workflow YAML syntax: OK"'
+          python3 - <<'PY'
+          import configparser
+          from pathlib import Path
+          preset = configparser.ConfigParser(interpolation=None)
+          preset.read("game/export_presets.cfg", encoding="utf-8")
+          assert preset.has_section("preset.0"), "Missing preset.0"
+          assert preset.get("preset.0", "name", fallback="") == "Android", "Export preset must be named Android"
+          assert preset.has_section("preset.0.options"), "Missing Android preset options"
+          options = preset["preset.0.options"]
+          assert options.get("architectures/arm64-v8a", "false").lower() == "true", "ARM64 export must be enabled"
+          assert options.get("gradle_build/use_gradle_build", "false").lower() == "false", "Unexpected Gradle build setting"
+          assert "gradle_build/min_sdk" not in options and "gradle_build/target_sdk" not in options, "SDK overrides require Gradle Build to be enabled"
+          assert Path("game/project.godot").is_file(), "Missing project.godot"
+          assert Path("game/main.tscn").is_file(), "Missing main.tscn"
+          assert Path("game/main.gd").is_file(), "Missing main.gd"
+          print("Godot project files and Android export preset: OK")
+          PY
+
       - name: Import and validate Godot project
         working-directory: game
         run: |
           "$GODOT_BIN" --headless --editor --path . --import --verbose
+
+      - name: Check GDScript syntax
+        working-directory: game
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --path . --check-only --script res://main.gd
 
       - name: Export optimized Android APK
         working-directory: game
