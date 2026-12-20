@@ -94,6 +94,11 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$STORE_PASS"
             echo "SKYBOUND_KEYSTORE_PATH=$KEYSTORE"
           } >> "$GITHUB_ENV"
+
+      - name: Configure temporary signing credentials
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 - <<'PY'
           import os
           from pathlib import Path
