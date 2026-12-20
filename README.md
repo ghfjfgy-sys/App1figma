@@ -1,40 +1,20 @@
-# ✦ NOVA — Find Your Focus
+# SKYBOUND — Lost Isles
 
-<p align="center">
-  <strong>A quieter space for your clearest goals.</strong><br/>
-  A thoughtfully crafted Android daily planner, built to turn intention into momentum.
-</p>
+A touch-first 3D exploration adventure across floating islands, built for Android with **Godot 4.4.1** and GDScript.
 
----
+## Gameplay
+- Third-person 3D movement and camera look.
+- Touchscreen directional controls and jump button.
+- Swipe the right side of the screen to rotate the camera.
+- Floating islands, bridges, clouds, and eight collectible energy crystals.
+- Android ARM64 target.
 
-## 🌌 The experience
+## Build
+The `Build Skybound Android` GitHub Actions workflow downloads the pinned Godot editor and export templates, installs the Android SDK, creates a temporary signing key, exports an APK, verifies its signature, and uploads it as an artifact.
 
-NOVA pairs a calm, midnight interface with a focused daily workflow:
+The temporary signing key is unique to each CI run. A later APK signed with a different temporary key may require uninstalling the previous build before installation.
 
-- **Daily intentions** — organize your tasks and keep your priorities visible.
-- **Progress at a glance** — see how far you've moved through your day.
-- **Focus Mode** — a dedicated 25-minute countdown for one task at a time.
-- **Native Android** — lightweight, responsive UI with no third-party runtime dependencies.
-- **Elegant visual language** — violet ambient accents, rounded panels, and a modern Samsung-inspired feel.
+## Project
+The Godot project is in `game/`. The original NOVA version remains on the `main` branch while this game is developed on `game-3d-android`.
 
-## 📱 Design
-
-The visual direction began in Figma: a futuristic yet calm productivity experience designed to feel simple, intentional, and comfortable.
-
-[Figma concept](https://www.figma.com/design/s802yuNvQlR77DKGURZkdG)
-
-## 🧰 Build & release
-
-NOVA is built with GitHub Actions. Release builds run Android lint, enable R8 code shrinking and resource shrinking, and are signed with a **temporary CI-generated key**.
-
-- APK artifacts are available from the workflow run.
-- Tagged releases are published through GitHub Releases.
-- CI signing keys are ephemeral; they are not intended for long-term update signing.
-
-[Open GitHub Actions](https://github.com/ghfjfgy-sys/App1figma/actions) · [Releases](https://github.com/ghfjfgy-sys/App1figma/releases)
-
-## 💜 A note
-
-NOVA is a small reminder that meaningful progress doesn't need noise. Start with one intention, give it your attention, and let the day unfold one focused step at a time.
-
-*Made with care — for calmer days and clearer minds.*
+*Explore beyond the edge of the known sky.*
