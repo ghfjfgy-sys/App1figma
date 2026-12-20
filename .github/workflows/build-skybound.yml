@@ -72,7 +72,7 @@ jobs:
           echo "GODOT_ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/23.2.8568313" >> "$GITHUB_ENV"
           echo "GODOT_JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
           mkdir -p "$HOME/.config/godot"
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
@@ -86,6 +86,8 @@ jobs:
           set -euo pipefail
           STORE_PASS="$(openssl rand -hex 24)"
           KEY_ALIAS="skybound-ci-${GITHUB_RUN_ID}"
+          echo "::add-mask::$STORE_PASS"
+          echo "::add-mask::$KEY_ALIAS"
           KEYSTORE="$RUNNER_TEMP/skybound-${GITHUB_RUN_ID}.jks"
           keytool -genkeypair -v -storetype JKS -keystore "$KEYSTORE" -storepass "$STORE_PASS" -keypass "$STORE_PASS" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Skybound Temporary CI, OU=Build, O=Skybound, L=NA, ST=NA, C=US"
           {
