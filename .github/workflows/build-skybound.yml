@@ -1,0 +1,118 @@
+name: SKYBOUND • Android 3D APK
+
+on:
+  push:
+    branches: [game-3d-android]
+    paths:
+      - "game/**"
+      - ".github/workflows/build-skybound.yml"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skybound-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Export, shrink and sign Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+
+      - name: Download Godot 4.4.1 editor and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="4.4.1"
+          mkdir -p "$RUNNER_TEMP/godot" "$HOME/.local/share/godot/export_templates/${VERSION}.stable"
+          curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot/godot.zip" -d "$RUNNER_TEMP/godot"
+          GODOT_BIN="$(find "$RUNNER_TEMP/godot" -maxdepth 1 -type f -name 'Godot_*' | head -n 1)"
+          test -n "$GODOT_BIN"
+          chmod +x "$GODOT_BIN"
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+          curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_export_templates.tpz" -o "$RUNNER_TEMP/godot/templates.tpz"
+          unzip -q "$RUNNER_TEMP/godot/templates.tpz" -d "$RUNNER_TEMP/godot/templates"
+          TEMPLATE_DIR="$(find "$RUNNER_TEMP/godot/templates" -maxdepth 2 -type d -name '*templates*' | head -n 1)"
+          if [ -z "$TEMPLATE_DIR" ]; then
+            TEMPLATE_DIR="$RUNNER_TEMP/godot/templates"
+          fi
+          find "$RUNNER_TEMP/godot/templates" -type f -name 'android_release.apk' -o -name 'android_debug.apk' | head
+          mkdir -p "$HOME/.local/share/godot/export_templates/${VERSION}.stable"
+          cp -a "$RUNNER_TEMP/godot/templates/." "$HOME/.local/share/godot/export_templates/${VERSION}.stable/"
+
+      - name: Configure Android environment
+        shell: bash
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "GODOT_JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+
+      - name: Generate temporary Android signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          STORE_PASS="$(openssl rand -hex 24)"
+          KEY_ALIAS="skybound-ci-${GITHUB_RUN_ID}"
+          KEYSTORE="$RUNNER_TEMP/skybound-${GITHUB_RUN_ID}.jks"
+          keytool -genkeypair -v -storetype JKS -keystore "$KEYSTORE" -storepass "$STORE_PASS" -keypass "$STORE_PASS" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Skybound Temporary CI, OU=Build, O=Skybound, L=NA, ST=NA, C=US"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$KEYSTORE"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$KEY_ALIAS"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$STORE_PASS"
+            echo "SKYBOUND_KEYSTORE_PATH=$KEYSTORE"
+          } >> "$GITHUB_ENV"
+
+      - name: Import and validate Godot project
+        working-directory: game
+        run: |
+          "$GODOT_BIN" --headless --editor --path . --import
+          "$GODOT_BIN" --headless --path . --quit --check-only
+
+      - name: Export optimized Android APK
+        working-directory: game
+        run: |
+          mkdir -p ../build
+          "$GODOT_BIN" --headless --path . --export-release "Android" ../build/Skybound-Android.apk
+
+      - name: Verify APK and signature
+        run: |
+          set -euo pipefail
+          APK="build/Skybound-Android.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 8
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Skybound-Android-APK
+          path: build/Skybound-Android.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Cleanup temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/skybound-${GITHUB_RUN_ID}.jks"
