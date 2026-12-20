@@ -1,0 +1,123 @@
+name: NOVA • Tagged Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release (e.g. v1.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nova-tagged-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build optimized APK and publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Java 17 with Gradle cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Generate ephemeral release signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          STORE_PASS="$(openssl rand -hex 24)"
+          KEY_PASS="$(openssl rand -hex 24)"
+          KEY_ALIAS="nova-ci-${GITHUB_RUN_ID}"
+          KEYSTORE="$RUNNER_TEMP/nova-release-${GITHUB_RUN_ID}.jks"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE" \
+            -storepass "$STORE_PASS" \
+            -keypass "$KEY_PASS" \
+            -alias "$KEY_ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 30 \
+            -dname "CN=NOVA Temporary CI, OU=Release, O=NOVA, L=NA, ST=NA, C=US"
+          {
+            echo "NOVA_KEYSTORE_PATH=$KEYSTORE"
+            echo "NOVA_STORE_PASSWORD=$STORE_PASS"
+            echo "NOVA_KEY_PASSWORD=$KEY_PASS"
+            echo "NOVA_KEY_ALIAS=$KEY_ALIAS"
+          } >> "$GITHUB_ENV"
+
+      - name: Android lint
+        run: gradle --no-daemon lintRelease
+
+      - name: Build shrunk release APK
+        run: gradle --no-daemon assembleRelease
+
+      - name: Verify APK signature
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          apksigner verify --verbose "$APK"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: "NOVA ${{ github.event.inputs.tag || github.ref_name }} — Find Your Focus"
+          body: |
+            ## ✦ NOVA — Find Your Focus
+
+            **A quieter space for your clearest goals.**
+
+            This release brings NOVA's calm, focused Android planner to you: daily tasks, clear progress, and a dedicated 25-minute Focus Mode — wrapped in a refined midnight-and-violet interface.
+
+            ### What's included
+            - Optimized Android release APK (R8 + resource shrinking)
+            - CI lint validation
+            - APK signature verification
+            - Temporary CI signing key for this release
+
+            > Start with one intention. Give it your attention. Let progress follow.
+
+            *Made with care — for calmer days and clearer minds.*
+
+            **Note:** this APK is signed with an ephemeral CI key. Future APKs signed with a different temporary key may not install as an in-place update; uninstalling the previous build may be necessary.
+          files: app/build/outputs/apk/release/app-release.apk
+          draft: false
+          prerelease: false
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-lint-report-${{ github.run_id }}
+          path: app/build/reports/lint-results-release.html
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/nova-release-${GITHUB_RUN_ID}.jks"
