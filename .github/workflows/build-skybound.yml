@@ -111,7 +111,7 @@ jobs:
           APK="build/Skybound-Android.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 8
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | head -n 8
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
