@@ -1,4 +1,4 @@
-name: Build NOVA Android APK
+name: NOVA • Shrunk Release APK
 
 on:
   push:
@@ -8,24 +8,29 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nova-release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
-    name: Build debug APK
+  release:
+    name: Build, lint and sign release APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Java 17 with Gradle cache
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
 
-      - name: Set up Android SDK
+      - name: Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android packages
+      - name: Install SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Set up Gradle
@@ -33,13 +38,58 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build APK
-        run: gradle --no-daemon assembleDebug
+      - name: Generate one-time temporary signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          STORE_PASS="$(openssl rand -hex 24)"
+          KEY_PASS="$(openssl rand -hex 24)"
+          KEY_ALIAS="nova-temp-${GITHUB_RUN_ID}"
+          KEYSTORE="$RUNNER_TEMP/nova-release-${GITHUB_RUN_ID}.jks"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE" \
+            -storepass "$STORE_PASS" \
+            -keypass "$KEY_PASS" \
+            -alias "$KEY_ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 30 \
+            -dname "CN=NOVA Temporary Build, OU=CI, O=NOVA, L=NA, ST=NA, C=US"
+          {
+            echo "NOVA_KEYSTORE_PATH=$KEYSTORE"
+            echo "NOVA_STORE_PASSWORD=$STORE_PASS"
+            echo "NOVA_KEY_PASSWORD=$KEY_PASS"
+            echo "NOVA_KEY_ALIAS=$KEY_ALIAS"
+          } >> "$GITHUB_ENV"
 
-      - name: Upload APK
+      - name: Run Android lint
+        run: gradle --no-daemon lintRelease
+
+      - name: Build optimized signed release APK
+        run: gradle --no-daemon assembleRelease
+
+      - name: Verify APK signature
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          apksigner verify --verbose "$APK"
+
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: NOVA-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: NOVA-release-shrunk-temp-signed
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-lint-report
+          path: app/build/reports/lint-results-release.html
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/nova-release-${GITHUB_RUN_ID}.jks"
